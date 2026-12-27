@@ -1,6 +1,5 @@
 import 'dart:typed_data';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -34,7 +33,7 @@ class PairlyAuthImage extends StatefulWidget {
 
 class _PairlyAuthImageState extends State<PairlyAuthImage> {
   AuthenticatedImageCache? _cache;
-  CancelToken? _cancelToken;
+  int _request = 0;
   Uint8List? _bytes;
   bool _loading = false;
   bool _fromNetwork = false;
@@ -42,14 +41,11 @@ class _PairlyAuthImageState extends State<PairlyAuthImage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    AuthenticatedImageCache? nextCache;
-    try {
-      nextCache = context.read<AuthenticatedImageCache>();
-    } catch (_) {
-      nextCache = null;
-    }
+    final nextCache = context.watch<AuthenticatedImageCache?>();
     if (_cache != nextCache) {
+      _cache?.retries.removeListener(_retryMissing);
       _cache = nextCache;
+      _cache?.retries.addListener(_retryMissing);
       _loadIfNeeded();
     }
   }
@@ -65,59 +61,40 @@ class _PairlyAuthImageState extends State<PairlyAuthImage> {
 
   @override
   void dispose() {
-    _cancelToken?.cancel();
+    _cache?.retries.removeListener(_retryMissing);
     super.dispose();
   }
 
-  void _loadIfNeeded() {
-    _cancelToken?.cancel();
-    _cancelToken = null;
-
-    if (widget.localBytes != null) {
-      setState(() {
-        _bytes = widget.localBytes;
-        _loading = false;
-        _fromNetwork = false;
-      });
-      return;
+  void _retryMissing() {
+    if (!_loading && _bytes == null && widget.imageId != null) {
+      _loadIfNeeded();
     }
+  }
 
+  Future<void> _loadIfNeeded() async {
+    final request = ++_request;
     final id = widget.imageId;
     final cache = _cache;
-    if (id == null || id.isEmpty || cache == null) {
-      setState(() {
-        _bytes = null;
-        _loading = false;
-        _fromNetwork = false;
-      });
-      return;
-    }
-
-    final memHit = cache.peekMemory(id);
-    if (memHit != null) {
-      setState(() {
-        _bytes = memHit;
-        _loading = false;
-        _fromNetwork = false;
-      });
-      return;
-    }
-
-    final token = CancelToken();
-    _cancelToken = token;
+    final hasId = id != null && id.isNotEmpty && cache != null;
+    final hit = widget.localBytes ?? (hasId ? cache.peekMemory(id) : null);
     setState(() {
-      _bytes = null;
-      _loading = true;
+      _bytes = hit;
       _fromNetwork = false;
+      _loading = hasId && hit == null;
     });
+    if (!hasId || hit != null) return;
 
-    cache.getImage(id, cancelToken: token).then((bytes) {
-      if (!mounted || token.isCancelled || widget.imageId != id) return;
-      setState(() {
-        _bytes = bytes;
-        _loading = false;
-        _fromNetwork = bytes != null;
-      });
+    final attempt = cache.retries.value;
+    final bytes = await cache.getImage(id);
+    if (!mounted || request != _request) return;
+    // A refresh may have arrived while an offline request was still failing.
+    if (bytes == null && cache.retries.value != attempt) {
+      return _loadIfNeeded();
+    }
+    setState(() {
+      _bytes = bytes;
+      _loading = false;
+      _fromNetwork = bytes != null;
     });
   }
 

@@ -62,7 +62,10 @@ Future<void> main() async {
     },
   );
 
-  final imageCache = AuthenticatedImageCache(apiClient: apiClient);
+  final imageCache = AuthenticatedImageCache(
+    apiClient: apiClient,
+    isOnline: () => connectivityCubit.state.isOnline,
+  );
   final authRepository = AuthRepository(
     apiClient: apiClient,
     tokenStore: tokenStore,
@@ -79,11 +82,13 @@ Future<void> main() async {
   final matchesRepository = MatchesRepository(
     apiClient: apiClient,
     sessionCache: sessionCache,
+    imageCache: imageCache,
     realtimeStreamFactory: firestoreMatchesStream,
   );
   final discoverRepository = DiscoverRepository(
     apiClient: apiClient,
     sessionCache: sessionCache,
+    imageCache: imageCache,
     onMutualMatch: matchesRepository.addMatch,
   );
 
@@ -229,7 +234,12 @@ class _PairlyAppState extends State<PairlyApp> {
                 onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
                 child: child ?? const SizedBox.shrink(),
               ),
-              home: const AppRouter(),
+              home: BlocListener<ConnectivityCubit, ConnectivityState>(
+                listenWhen: (before, after) =>
+                    !before.isOnline && after.isOnline,
+                listener: (_, _) => widget.imageCache?.retryMissing(),
+                child: const AppRouter(),
+              ),
             );
           },
         ),

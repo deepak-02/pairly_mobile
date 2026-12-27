@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../core/api/api_client.dart';
+import '../../core/cache/authenticated_image_cache.dart';
 import '../../core/cache/session_cache.dart';
 import '../../core/errors/app_failure.dart';
 import 'models/match_record.dart';
@@ -33,11 +34,13 @@ class MatchesRepository {
   MatchesRepository({
     required this._apiClient,
     required this._sessionCache,
+    this._imageCache,
     this._realtimeStreamFactory,
   });
 
   final ApiClient _apiClient;
   final SessionCache _sessionCache;
+  final AuthenticatedImageCache? _imageCache;
   final RealtimeMatchesStreamFactory? _realtimeStreamFactory;
 
   final Map<String, MatchRecord> _byId = <String, MatchRecord>{};
@@ -123,6 +126,7 @@ class MatchesRepository {
     _updates?.add(matches);
     final uid = _activeUid;
     if (uid != null) {
+      unawaited(_imageCache?.prefetch(uid, matches.map((m) => m.imageId)));
       unawaited(
         _sessionCache.saveMatches(
           uid,

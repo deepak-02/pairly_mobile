@@ -3,154 +3,144 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path_provider/path_provider.dart';
 
 import '../api/api_client.dart';
 
-/// Authenticated per-UID image cache supporting offline display, ETag revalidation, and LRU bounds.
+/// Each uploaded photo gets a new ID, so a cached file can be reused offline.
 class AuthenticatedImageCache {
-  AuthenticatedImageCache({required this._apiClient});
+  AuthenticatedImageCache({
+    required this._apiClient,
+    this._supportDirectory = getApplicationSupportDirectory,
+    this.isOnline,
+  });
 
   static const int _maxMemoryEntries = 30;
   static final RegExp _safeImageId = RegExp(r'^[A-Za-z0-9_-]{3,80}$');
 
   final ApiClient _apiClient;
+  final bool Function()? isOnline;
+  final Future<Directory> Function() _supportDirectory;
   final LinkedHashMap<String, Uint8List> _memory = LinkedHashMap();
-  final Map<String, String> _etags = <String, String>{};
-  final Map<String, Future<Uint8List?>> _inFlight =
-      <String, Future<Uint8List?>>{};
+  final Map<String, Future<Uint8List?>> _inFlight = {};
+  final retries = ValueNotifier<int>(0);
   String? _activeUid;
+  Directory? _directory;
+  CancelToken _session = CancelToken();
 
-  /// Scopes cached disk files to one authenticated UID; wipes prior data on account switch.
+  void retryMissing() => retries.value++;
+
   Future<void> setActiveUid(String? uid) async {
-    if (_activeUid == uid) return;
-    await clear();
+    if (uid == _activeUid) return;
+    // Restoring the same session after process death must preserve its files.
+    if (_activeUid != null) await clear();
+    if (uid == null || uid.isEmpty) return;
     _activeUid = uid;
+    final session = _session;
+    try {
+      final root = await _supportDirectory();
+      final safeUid = Uri.encodeComponent(uid).replaceAll('.', '%2E');
+      final dir = Directory('${root.path}/pairly_images/$safeUid');
+      if (session.isCancelled) return;
+      await dir.create(recursive: true);
+      if (!session.isCancelled) _directory = dir;
+    } catch (_) {
+      // Keep the memory cache available if the device cannot write files.
+    }
   }
 
-  /// Returns cached bytes immediately from memory if already decoded this session.
   Uint8List? peekMemory(String imageId) => _memory[imageId];
 
-  /// Fetches authenticated image bytes with deduplication, disk fallback, and ETag 304 support.
-  Future<Uint8List?> getImage(
-    String imageId, {
-    CancelToken? cancelToken,
-  }) async {
-    if (!_safeImageId.hasMatch(imageId)) return null;
-
-    final memHit = _memory.remove(imageId);
-    if (memHit != null) {
-      // Refresh LRU position.
-      _memory[imageId] = memHit;
-      return memHit;
+  // Cache off-screen photos one at a time without delaying the list.
+  Future<void> prefetch(String uid, Iterable<String?> ids) async {
+    final session = _session;
+    for (final id in ids.whereType<String>().toSet()) {
+      if (session.isCancelled ||
+          uid != _activeUid ||
+          isOnline?.call() == false) {
+        return;
+      }
+      await getImage(id);
     }
+  }
 
-    final existingRequest = _inFlight[imageId];
-    if (existingRequest != null) return existingRequest;
+  Future<Uint8List?> getImage(String imageId) async {
+    if (_activeUid == null || !_safeImageId.hasMatch(imageId)) return null;
+    final hit = _memory.remove(imageId);
+    if (hit != null) return _memory[imageId] = hit;
 
-    final future = _loadImage(imageId, cancelToken: cancelToken);
+    final pending = _inFlight[imageId];
+    if (pending != null) return pending;
+
+    // The session owns the download. Several cards may share the same photo.
+    final future = _loadImage(imageId, _session);
     _inFlight[imageId] = future;
     try {
       return await future;
     } finally {
-      _inFlight.remove(imageId);
+      if (_inFlight[imageId] == future) _inFlight.remove(imageId);
     }
   }
 
-  Future<Uint8List?> _loadImage(
-    String imageId, {
-    CancelToken? cancelToken,
-  }) async {
-    final diskBytes = await _readFromDisk(imageId);
-    if (diskBytes != null) {
-      _putMemory(imageId, diskBytes);
+  Future<Uint8List?> _loadImage(String id, CancelToken session) async {
+    final dir = _directory;
+    final file = dir == null ? null : File('${dir.path}/$id.webp');
+    Uint8List? bytes;
+    if (file != null) {
+      try {
+        bytes = await file.readAsBytes();
+      } on FileSystemException {
+        // First load or the device has removed the file.
+      }
     }
 
-    try {
-      final result = await _apiClient.fetchImageBytes(
-        imageId,
-        etag: diskBytes != null ? _etags[imageId] : null,
-        cancelToken: cancelToken,
-      );
-      if (result.notModified && diskBytes != null) {
-        return diskBytes;
+    if (session.isCancelled) return null;
+    if (bytes == null || bytes.isEmpty) {
+      if (isOnline?.call() == false) return null;
+      try {
+        final result = await _apiClient.fetchImageBytes(
+          id,
+          cancelToken: session,
+        );
+        bytes = result.bytes;
+      } catch (_) {
+        return null;
       }
-      final bytes = result.bytes;
-      if (bytes != null && bytes.isNotEmpty) {
-        _putMemory(imageId, bytes);
-        if (result.etag != null) {
-          _etags[imageId] = result.etag!;
+      if (session.isCancelled || bytes == null || bytes.isEmpty) return null;
+
+      if (file != null) {
+        try {
+          // Never expose a partial image if the app closes during a download.
+          final temp = File('${file.path}.tmp');
+          await temp.writeAsBytes(bytes, flush: true);
+          if (session.isCancelled) return null;
+          await temp.rename(file.path);
+        } on FileSystemException {
+          // The downloaded image can still be displayed from memory.
         }
-        await _writeToDisk(imageId, bytes);
-        return bytes;
       }
-    } on DioException catch (err) {
-      if (err.type == DioExceptionType.cancel) {
-        return diskBytes;
-      }
-    } catch (_) {
-      // Serve cached disk bytes when offline or backend unreachable.
     }
-    return diskBytes;
-  }
 
-  void _putMemory(String imageId, Uint8List bytes) {
-    _memory.remove(imageId);
-    _memory[imageId] = bytes;
-    while (_memory.length > _maxMemoryEntries) {
-      _memory.remove(_memory.keys.first);
-    }
-  }
-
-  Future<Directory?> _userDir() async {
-    final uid = _activeUid;
-    if (uid == null || uid.isEmpty) return null;
-    try {
-      final support = await getApplicationSupportDirectory();
-      final safeUid = uid.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
-      return Directory('${support.path}/pairly_images/$safeUid');
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<Uint8List?> _readFromDisk(String imageId) async {
-    try {
-      final dir = await _userDir();
-      if (dir == null) return null;
-      final file = File('${dir.path}/$imageId.webp');
-      if (!await file.exists()) return null;
-      return await file.readAsBytes();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  Future<void> _writeToDisk(String imageId, Uint8List bytes) async {
-    try {
-      final dir = await _userDir();
-      if (dir == null) return;
-      if (!await dir.exists()) {
-        await dir.create(recursive: true);
-      }
-      final file = File('${dir.path}/$imageId.webp');
-      await file.writeAsBytes(bytes, flush: true);
-    } catch (_) {
-      // Disk caching is best-effort for offline display.
-    }
+    if (session.isCancelled) return null;
+    _memory[id] = bytes;
+    if (_memory.length > _maxMemoryEntries) _memory.remove(_memory.keys.first);
+    return bytes;
   }
 
   Future<void> clear() async {
+    _session.cancel();
+    _session = CancelToken();
+    _activeUid = null;
+    _directory = null;
     _memory.clear();
-    _etags.clear();
+    _inFlight.clear();
     try {
-      final support = await getApplicationSupportDirectory();
+      final support = await _supportDirectory();
       final root = Directory('${support.path}/pairly_images');
-      if (await root.exists()) {
-        await root.delete(recursive: true);
-      }
+      if (await root.exists()) await root.delete(recursive: true);
     } catch (_) {
-      // Ignore cleanup errors on platforms without file support (e.g. widget tests).
+      // Storage may be unavailable during logout.
     }
   }
 }

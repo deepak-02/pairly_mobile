@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import '../../core/api/api_client.dart';
+import '../../core/cache/authenticated_image_cache.dart';
 import '../../core/cache/session_cache.dart';
 import '../../core/errors/app_failure.dart';
 import '../matches/models/match_record.dart';
@@ -21,11 +24,13 @@ class DiscoverRepository {
   DiscoverRepository({
     required this._apiClient,
     required this._sessionCache,
+    this._imageCache,
     this._onMutualMatch,
   });
 
   final ApiClient _apiClient;
   final SessionCache _sessionCache;
+  final AuthenticatedImageCache? _imageCache;
   final void Function(MatchRecord match)? _onMutualMatch;
 
   Future<void> resetDecisions(String uid) async {
@@ -66,6 +71,9 @@ class DiscoverRepository {
           : const <DiscoverProfile>[];
 
       if (cursor == null) {
+        unawaited(
+          _imageCache?.prefetch(currentUid, profiles.map((p) => p.imageId)),
+        );
         await _sessionCache.saveDiscover(
           currentUid,
           profiles.map((p) => p.toCacheJson()).toList(growable: false),

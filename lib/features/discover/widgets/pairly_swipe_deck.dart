@@ -86,8 +86,7 @@ class _PairlySwipeDeckState<T> extends State<PairlySwipeDeck<T>>
     damping: 28.0,
   );
 
-  late final AnimationController _snapController =
-      AnimationController.unbounded(vsync: this)..addListener(_handleSnapTick);
+  late final AnimationController _snapController;
 
   final List<_ExitingCard<T>> _exitingCards = <_ExitingCard<T>>[];
 
@@ -100,6 +99,8 @@ class _PairlySwipeDeckState<T> extends State<PairlySwipeDeck<T>>
   @override
   void initState() {
     super.initState();
+    _snapController = AnimationController.unbounded(vsync: this)
+      ..addListener(_handleSnapTick);
     widget.controller?._attach(_triggerProgrammaticSwipe);
   }
 

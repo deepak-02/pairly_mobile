@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/bloc/connectivity_cubit.dart';
+import '../../../core/cache/authenticated_image_cache.dart';
 import '../../../theme/theme_tokens.dart';
 import '../../../widgets/pairly_app_bar.dart';
 import '../../../widgets/pairly_skeleton.dart';
@@ -56,7 +57,11 @@ class MatchesScreen extends StatelessWidget {
             ],
           ),
           body: RefreshIndicator(
-            onRefresh: context.read<MatchesBloc>().refresh,
+            onRefresh: () async {
+              final cache = context.read<AuthenticatedImageCache?>();
+              await context.read<MatchesBloc>().refresh();
+              if (context.mounted) cache?.retryMissing();
+            },
             child: _buildBody(context, state, connectivity),
           ),
         );

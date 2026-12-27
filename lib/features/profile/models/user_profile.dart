@@ -1,8 +1,8 @@
 import 'package:equatable/equatable.dart';
 
-import '../../../utils/input_validators.dart';
-
+import '../../../constants/profile_options.dart';
 import '../../../core/config/app_config.dart';
+import '../../../utils/input_validators.dart';
 
 /// Immutable profile model representing the signed-in user's editable and derived fields.
 class UserProfile extends Equatable {
@@ -56,7 +56,7 @@ class UserProfile extends Equatable {
       fullName: (json['fullName'] as String?) ?? '',
       age: (json['age'] as num?)?.toInt() ?? 18,
       dateOfBirth: InputValidators.parseIsoDate(json['dob']),
-      gender: (json['gender'] as String?) ?? 'Woman',
+      gender: (json['gender'] as String?) ?? ProfileOptions.genderOptions.first,
       city: (json['city'] as String?) ?? '',
       bio: (json['bio'] as String?) ?? '',
       interests: interests,

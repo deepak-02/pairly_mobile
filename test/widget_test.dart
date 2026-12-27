@@ -70,7 +70,7 @@ class _TestProfileRepo implements ProfileRepository {
     fullName: 'Maya Nair',
     age: 27,
     dateOfBirth: DateTime.utc(1999, 5, 14),
-    gender: 'Woman',
+    gender: 'Female',
     city: 'Kochi',
     bio: 'Coffee and books.',
     interests: const ['Coffee', 'Books'],
@@ -194,7 +194,7 @@ class _TestDiscoverRepo implements DiscoverRepository {
       uid: 'u_aarav',
       firstName: 'Aarav',
       age: 27,
-      gender: 'Man',
+      gender: 'Male',
       city: 'Kochi',
       bio: 'Pour-over coffee.',
       interests: ['Coffee'],
@@ -203,7 +203,7 @@ class _TestDiscoverRepo implements DiscoverRepository {
       uid: 'u_meera',
       firstName: 'Meera',
       age: 26,
-      gender: 'Woman',
+      gender: 'Female',
       city: 'Thrissur',
       bio: 'Book lover.',
       interests: ['Books'],
@@ -283,10 +283,28 @@ void main() {
           ),
         );
         if (editing) expect(find.text('Maya Nair'), findsOneWidget);
+        for (final label in [
+          'Female',
+          'Male',
+          'Non-binary',
+          'Dancing',
+          'Gardening',
+          'Gaming',
+          'Badminton',
+        ]) {
+          expect(find.text(label), findsOneWidget);
+        }
+        await tester.ensureVisible(find.text('Male'));
+        await tester.tap(find.text('Male'));
+        await tester.pumpAndSettle();
         final fields = find.byType(TextField);
         await tester.enterText(fields.at(0), 'Riya Paul');
         await tester.enterText(fields.at(1), 'Kochi');
         await tester.enterText(fields.at(2), 'I like photography and travel.');
+        await tester.ensureVisible(find.text('Badminton'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Badminton'));
+        await tester.pumpAndSettle();
         final save = find.text(
           editing ? 'Save Profile' : 'Save & Start Discovering',
         );
@@ -295,11 +313,14 @@ void main() {
         await tester.tap(save);
         await tester.pumpAndSettle();
         expect(repo._profile.fullName, 'Riya Paul');
+        expect(repo._profile.gender, 'Male');
         expect(repo._profile.uid, editing ? 'test_maya' : 'test_new');
         expect(repo._profile.dateOfBirth, dob);
         expect(
           repo._profile.interests,
-          editing ? ['Coffee', 'Books'] : ['Coffee', 'Photography', 'Books'],
+          editing
+              ? ['Coffee', 'Books', 'Badminton']
+              : ['Coffee', 'Photography', 'Books', 'Badminton'],
         );
       },
     );

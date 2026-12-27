@@ -4,7 +4,7 @@ import 'package:firebase_core/firebase_core.dart';
 abstract final class AppConfig {
   static const String apiBaseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://192.168.1.2:5000',
+    defaultValue: 'http://129.225.74.146:5001',
   );
 
   /// Public Firebase Web API key used as a fallback for token refresh REST calls.

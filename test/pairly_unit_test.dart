@@ -194,7 +194,7 @@ void main() {
         'fullName': 'Maya Nair',
         'dob': '1999-05-14',
         'age': 27,
-        'gender': 'Woman',
+        'gender': 'Female',
         'city': 'Kochi',
         'bio': 'Coffee lover',
         'interests': ['Coffee'],
@@ -203,19 +203,21 @@ void main() {
         'profileComplete': true,
       });
       expect(profile.firstName, 'Maya');
+      expect(profile.gender, 'Female');
       expect(profile.toCacheJson().containsKey('dob'), isFalse);
 
       final card = DiscoverProfile.fromJson({
         'uid': 'u2',
         'firstName': 'Aarav',
         'age': 27,
-        'gender': 'Man',
+        'gender': 'Male',
         'city': 'Kochi',
         'bio': 'Hiking',
         'interests': ['Hiking'],
         'imageUrl': null,
       });
       expect(card.imageId, isNull);
+      expect(card.gender, 'Male');
 
       final match = MatchRecord.fromRestJson({
         'matchId': 'pair_12',
@@ -246,7 +248,7 @@ void main() {
           uid: 'u_aarav',
           firstName: 'Aarav',
           age: 27,
-          gender: 'Man',
+          gender: 'Male',
           city: 'Kochi',
           bio: 'Trail runner',
           interests: ['Hiking'],
@@ -255,7 +257,7 @@ void main() {
           uid: 'u_meera',
           firstName: 'Meera',
           age: 26,
-          gender: 'Woman',
+          gender: 'Female',
           city: 'Thrissur',
           bio: 'Reader',
           interests: ['Books'],
@@ -264,7 +266,7 @@ void main() {
           uid: 'u_nikhil',
           firstName: 'Nikhil',
           age: 29,
-          gender: 'Man',
+          gender: 'Male',
           city: 'Kozhikode',
           bio: 'Cook',
           interests: ['Cooking'],

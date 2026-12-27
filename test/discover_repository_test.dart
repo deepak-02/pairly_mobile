@@ -32,7 +32,7 @@ void main() {
     firstName: 'Maya',
     age: 26,
     city: 'Kochi',
-    gender: 'Woman',
+    gender: 'Female',
     bio: '',
     interests: ['Music'],
   );

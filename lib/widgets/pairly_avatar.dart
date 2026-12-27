@@ -49,9 +49,9 @@ class PairlyAvatar extends StatelessWidget {
           imageId: imageId,
           localBytes: localBytes,
           semanticLabel: semanticLabel,
+          alignment: Alignment.center,
           fallbackIconSize: size * 0.45,
           cacheWidthPx: decodePx,
-          cacheHeightPx: decodePx,
         ),
       ),
     );

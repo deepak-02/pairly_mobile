@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -18,6 +19,7 @@ import 'package:pairly/features/matches/matches_repository.dart';
 import 'package:pairly/features/matches/models/match_record.dart';
 import 'package:pairly/features/profile/profile_repository.dart';
 import 'package:pairly/features/profile/models/user_profile.dart';
+import 'package:pairly/widgets/pairly_avatar.dart';
 
 class _TestAuthRepo implements AuthRepository {
   AuthUser? _user;
@@ -248,6 +250,34 @@ class _TestDiscoverRepo implements DiscoverRepository {
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
+  testWidgets('Avatar crops a portrait without decoding it as a square', (
+    tester,
+  ) async {
+    final bytes = await tester.runAsync(() async {
+      final portrait = await createTestImage(width: 320, height: 640);
+      final png = await portrait.toByteData(format: ui.ImageByteFormat.png);
+      portrait.dispose();
+      return png!.buffer.asUint8List();
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: PairlyAvatar(
+            size: 80,
+            localBytes: bytes,
+            semanticLabel: 'Photo',
+          ),
+        ),
+      ),
+    );
+
+    final photo = tester.widget<Image>(find.byType(Image));
+    expect(tester.getSize(find.byType(PairlyAvatar)), const Size.square(80));
+    expect(photo.fit, BoxFit.cover);
+    expect(photo.alignment, Alignment.center);
+    expect((photo.image as ResizeImage).height, isNull);
   });
 
   for (final editing in [false, true]) {

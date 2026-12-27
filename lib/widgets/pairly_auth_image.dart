@@ -18,7 +18,6 @@ class PairlyAuthImage extends StatefulWidget {
     this.alignment = Alignment.topCenter,
     this.fallbackIconSize = 32,
     this.cacheWidthPx,
-    this.cacheHeightPx,
   });
 
   final String? imageId;
@@ -28,7 +27,6 @@ class PairlyAuthImage extends StatefulWidget {
   final Alignment alignment;
   final double fallbackIconSize;
   final int? cacheWidthPx;
-  final int? cacheHeightPx;
 
   @override
   State<PairlyAuthImage> createState() => _PairlyAuthImageState();
@@ -154,8 +152,8 @@ class _PairlyAuthImageState extends State<PairlyAuthImage> {
       alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
+      // Let the decoder preserve the photo's aspect ratio before BoxFit crops it.
       cacheWidth: widget.cacheWidthPx,
-      cacheHeight: widget.cacheHeightPx,
       filterQuality: FilterQuality.medium,
       errorBuilder: (_, _, _) => ColoredBox(
         color: scheme.surfaceContainerHigh,

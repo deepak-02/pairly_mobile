@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Pairly interlocking mark centered inside Android adaptive safe zone (66dp box) -->
+    <group
+        android:translateX="24"
+        android:translateY="24"
+        android:scaleX="1.25"
+        android:scaleY="1.25">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M19,10C12.3726,10 7,15.3726 7,22C7,28.6274 12.3726,34 19,34H23V28H19C15.6863,28 13,25.3137 13,22C13,18.6863 15.6863,16 19,16H23V10H19Z" />
+        <path
+            android:fillColor="#FFE3E7"
+            android:pathData="M29,14H25V20H29C32.3137,20 35,22.6863 35,26C35,29.3137 32.3137,32 29,32H25V38H29C35.6274,38 41,32.6274 41,26C41,19.3726 35.6274,14 29,14Z" />
+    </group>
+</vector>

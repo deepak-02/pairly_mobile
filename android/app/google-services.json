@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "179725827830",
+    "project_id": "pairly-baefound-2026",
+    "storage_bucket": "pairly-baefound-2026.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:179725827830:android:f1103ccce4d576fb3536d7",
+        "android_client_info": {
+          "package_name": "com.pairly.pairly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAmcXhtxDampLNLUuCmGATnGKZAn2UHHwc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
